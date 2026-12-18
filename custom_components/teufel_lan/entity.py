@@ -1,13 +1,21 @@
-from __future__ import annotations
+"""Constants for the Teufel LAN integration."""
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 
-from .const import CONF_MAC, CONF_MANUFACTURER, CONF_MODEL, CONF_SERIAL, CONF_UUID, DOMAIN
+from .const import (
+    CONF_MAC,
+    CONF_MANUFACTURER,
+    CONF_MODEL,
+    CONF_SERIAL,
+    CONF_UUID,
+    DOMAIN,
+)
 
 
 def get_device_info(entry: ConfigEntry) -> DeviceInfo:
+    """Return device registry information for a config entry."""
     host = entry.data.get(CONF_HOST, "unknown")
     name = entry.data.get(CONF_NAME, "Teufel Speaker")
     serial = entry.data.get(CONF_SERIAL)

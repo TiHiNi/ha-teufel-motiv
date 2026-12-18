@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""API client for Teufel LAN devices."""
 
 import asyncio
 import json
@@ -14,8 +14,15 @@ class TeufelApiError(HomeAssistantError):
     """Raised when Teufel LAN API communication fails."""
 
 
+class TeufelInvalidPathError(TeufelApiError):
+    """Raised when the requested path does not exist on the device."""
+
+
 class TeufelApiClient:
+    """API client for interacting with Teufel LAN devices."""
+
     def __init__(self, hass: HomeAssistant, host: str, port: int = 80) -> None:
+        """Initialize the Teufel LAN API client."""
         self._hass = hass
         self._host = host
         self._port = port
@@ -58,7 +65,10 @@ class TeufelApiClient:
                 return queue_id
         return None
 
-    async def async_modify_event_queue(self, subscriptions: list[dict[str, str]]) -> str | None:
+    async def async_modify_event_queue(
+        self, subscriptions: list[dict[str, str]]
+    ) -> str | None:
+        """Modify an event queue's subscriptions."""
         result = await self._get(
             "/api/event/modifyQueue",
             params={"subscribe": json.dumps(subscriptions, separators=(",", ":"))},
@@ -66,6 +76,7 @@ class TeufelApiClient:
         return self._extract_queue_id(result)
 
     async def async_create_event_queue(self) -> str | None:
+        """Create a new event queue."""
         # Firmware variants differ in queue creation endpoint behavior.
         candidates: list[tuple[str, str, dict[str, Any] | None]] = [
             ("GET", "/api/event/createQueue", None),
@@ -84,7 +95,10 @@ class TeufelApiClient:
                 return queue_id
         return None
 
-    async def async_poll_event_queue(self, queue_id: str, timeout: int = 60) -> list[dict[str, Any]]:
+    async def async_poll_event_queue(
+        self, queue_id: str, timeout: int = 60
+    ) -> list[dict[str, Any]]:
+        """Poll an event queue for updates."""
         params = {"queueId": queue_id, "timeout": timeout}
         try:
             result = await self._get("/api/event/pollQueue", params=params)
@@ -96,8 +110,11 @@ class TeufelApiClient:
             return [item for item in result if isinstance(item, dict)]
         return []
 
-    async def async_get_data(self, path: str, roles: str = "@all", typ: str = "structure") -> Any:
-        return await self._post(
+    async def async_get_data(
+        self, path: str, roles: str = "@all", typ: str = "structure"
+    ) -> Any:
+        """Get data from a device path."""
+        result = await self._post(
             "/api/getData",
             {
                 "path": path,
@@ -105,8 +122,16 @@ class TeufelApiClient:
                 "type": typ,
             },
         )
+        if (
+            isinstance(result, dict)
+            and isinstance(result.get("error"), dict)
+            and result["error"].get("name") == "CMAbstractWorker::invalidPath"
+        ):
+            raise TeufelInvalidPathError(f"Node at path '{path}' does not exist")
+        return result
 
     async def async_get_rows(self, path: str, start: int, end: int) -> Any:
+        """Get a range of rows from a device path."""
         return await self._post(
             "/api/getRows",
             {
@@ -119,6 +144,7 @@ class TeufelApiClient:
         )
 
     async def async_set_data(self, path: str, roles: str, value: dict[str, Any]) -> Any:
+        """Set data at a device path."""
         return await self._post(
             "/api/setData",
             {
@@ -129,6 +155,7 @@ class TeufelApiClient:
         )
 
     async def async_set_volume(self, volume: int) -> bool:
+        """Set the playback volume."""
         result = await self.async_set_data(
             path="player:volume",
             roles="value",
@@ -137,6 +164,7 @@ class TeufelApiClient:
         return bool(result is True or str(result).lower() == "true")
 
     async def async_set_bass(self, value: int) -> Any:
+        """Set the bass level."""
         return await self.async_set_data(
             path="settings:/dspc/dspcBass",
             roles="value",
@@ -144,6 +172,7 @@ class TeufelApiClient:
         )
 
     async def async_set_treble(self, value: int) -> Any:
+        """Set the treble level."""
         return await self.async_set_data(
             path="settings:/dspc/dspcTreble",
             roles="value",
@@ -151,6 +180,7 @@ class TeufelApiClient:
         )
 
     async def async_set_mute(self, muted: bool) -> Any:
+        """Set whether playback is muted."""
         return await self.async_set_data(
             path="settings:/mediaPlayer/mute",
             roles="value",
@@ -158,6 +188,7 @@ class TeufelApiClient:
         )
 
     async def async_set_dynamore(self, enabled: bool) -> Any:
+        """Enable or disable Dynamore."""
         return await self.async_set_data(
             path="settings:/dspc/dynamoreEnabled",
             roles="value",
@@ -165,6 +196,7 @@ class TeufelApiClient:
         )
 
     async def async_set_notifications_enabled(self, enabled: bool) -> Any:
+        """Enable or disable device notifications."""
         return await self.async_set_data(
             path="settings:/teufel/notificationsEnabled",
             roles="value",
@@ -172,6 +204,7 @@ class TeufelApiClient:
         )
 
     async def async_set_eco_mode(self, enabled: bool) -> Any:
+        """Enable or disable eco mode."""
         return await self.async_set_data(
             path="settings:/dspc/ecoModeEnabled",
             roles="value",
@@ -179,6 +212,7 @@ class TeufelApiClient:
         )
 
     async def async_set_max_idle_time(self, seconds: int) -> Any:
+        """Set the maximum idle time in seconds."""
         return await self.async_set_data(
             path="settings:/system/maxIdleTime",
             roles="value",
@@ -186,6 +220,7 @@ class TeufelApiClient:
         )
 
     async def async_set_max_battery_idle_time(self, seconds: int) -> Any:
+        """Set the maximum battery idle time in seconds."""
         return await self.async_set_data(
             path="settings:/system/maxBatteryIdleTime",
             roles="value",
@@ -193,6 +228,7 @@ class TeufelApiClient:
         )
 
     async def async_check_firmware_update(self) -> Any:
+        """Check for a firmware update."""
         return await self.async_set_data(
             path="firmwareupdate:checkForUpdate",
             roles="activate",
@@ -200,6 +236,7 @@ class TeufelApiClient:
         )
 
     async def async_stop(self) -> None:
+        """Stop playback."""
         await self.async_set_data(
             path="player:player/control",
             roles="activate",
@@ -207,6 +244,7 @@ class TeufelApiClient:
         )
 
     async def async_activate_preset(self, index: int) -> Any:
+        """Activate a preset by index."""
         return await self.async_set_data(
             path=f"presets:play/{index}",
             roles="activate",
@@ -214,6 +252,7 @@ class TeufelApiClient:
         )
 
     async def async_tunein_by_guide_id(self, guide_id: str) -> Any:
+        """Tune in to a station by its guide ID."""
         return await self.async_set_data(
             path="tunein:tuneInRequestByGuideId",
             roles="activate",

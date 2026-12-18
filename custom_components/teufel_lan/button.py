@@ -1,6 +1,6 @@
-from __future__ import annotations
+"""Support for Teufel LAN buttons."""
 
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
@@ -11,11 +11,12 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import TeufelRuntimeData
 from .entity import get_device_info
 
-
 ActionCallable = Callable[[], Awaitable[None]]
 
 
 class TeufelActionButton(CoordinatorEntity, ButtonEntity):
+    """Represent an action on a Teufel device."""
+
     _attr_has_entity_name = True
 
     def __init__(
@@ -27,6 +28,7 @@ class TeufelActionButton(CoordinatorEntity, ButtonEntity):
         icon: str,
         action: ActionCallable,
     ) -> None:
+        """Initialize the action button."""
         super().__init__(runtime.coordinator)
         self._action = action
         self._attr_name = name
@@ -35,6 +37,7 @@ class TeufelActionButton(CoordinatorEntity, ButtonEntity):
         self._attr_device_info = get_device_info(entry)
 
     async def async_press(self) -> None:
+        """Run the button action and refresh device data."""
         await self._action()
         await self.coordinator.async_request_refresh()
 
@@ -44,6 +47,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    """Set up Teufel LAN buttons."""
     runtime: TeufelRuntimeData = entry.runtime_data
 
     async def press_stop() -> None:
@@ -64,9 +68,30 @@ async def async_setup_entry(
     async_add_entities(
         [
             TeufelActionButton(entry, runtime, "stop", "Stop", "mdi:stop", press_stop),
-            TeufelActionButton(entry, runtime, "preset_1", "Preset 1", "mdi:numeric-1-circle", press_preset_1),
-            TeufelActionButton(entry, runtime, "preset_2", "Preset 2", "mdi:numeric-2-circle", press_preset_2),
-            TeufelActionButton(entry, runtime, "preset_3", "Preset 3", "mdi:numeric-3-circle", press_preset_3),
+            TeufelActionButton(
+                entry,
+                runtime,
+                "preset_1",
+                "Preset 1",
+                "mdi:numeric-1-circle",
+                press_preset_1,
+            ),
+            TeufelActionButton(
+                entry,
+                runtime,
+                "preset_2",
+                "Preset 2",
+                "mdi:numeric-2-circle",
+                press_preset_2,
+            ),
+            TeufelActionButton(
+                entry,
+                runtime,
+                "preset_3",
+                "Preset 3",
+                "mdi:numeric-3-circle",
+                press_preset_3,
+            ),
             TeufelActionButton(
                 entry,
                 runtime,

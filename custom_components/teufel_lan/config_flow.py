@@ -1,15 +1,16 @@
-from __future__ import annotations
+"""Config flow for Teufel LAN integration."""
 
 import asyncio
 import inspect
+import logging
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from zeroconf import ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo
 
-from homeassistant.components import zeroconf
 from homeassistant import config_entries
+from homeassistant.components import zeroconf
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.helpers import selector
 
@@ -26,6 +27,8 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _decode_properties(properties: Any) -> dict[str, str]:
@@ -50,16 +53,32 @@ def _decode_properties(properties: Any) -> dict[str, str]:
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Handle a Teufel LAN config flow."""
+
     VERSION = 1
 
+    def __init__(self) -> None:
+        """Initialize the config flow state."""
+        super().__init__()
+        self._discovered_host: str = ""
+        self._discovered_name: str = DEFAULT_NAME
+        self._discovered_serial: str | None = None
+        self._discovered_uuid: str | None = None
+        self._discovered_mac: str | None = None
+        self._discovered_model: str | None = None
+        self._discovered_manufacturer: str | None = None
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
+        """Handle the initial setup step."""
         errors: dict[str, str] = {}
         discovered_devices = await self._async_discover_motiv_devices()
         discovered_by_id = {device["id"]: device for device in discovered_devices}
 
         if user_input is not None:
             selected_device_id = user_input.get(CONF_DISCOVERED_DEVICE)
-            selected_device = discovered_by_id.get(selected_device_id) if selected_device_id else None
+            selected_device = (
+                discovered_by_id.get(selected_device_id) if selected_device_id else None
+            )
 
             host = (
                 selected_device["host"]
@@ -76,7 +95,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 api = TeufelApiClient(self.hass, host=host, port=port)
                 try:
-                    await api.async_get_data("teufel:mediaPlayerData", roles="@all", typ="structure")
+                    await api.async_get_data(
+                        "teufel:mediaPlayerData", roles="@all", typ="structure"
+                    )
                 except TeufelApiError:
                     errors["base"] = "cannot_connect"
                 else:
@@ -118,7 +139,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self,
         discovered_devices: list[dict[str, str | None]],
         user_input: dict[str, Any] | None,
-    ) -> vol.Schema:
+    ) -> probatio.Schema:
         discovered_options = [
             {
                 "value": device["id"],
@@ -133,10 +154,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input and user_input.get(CONF_NAME):
             default_name = str(user_input[CONF_NAME])
 
-        fields: dict[Any, Any] = {}
+        fields: dict[probatio.Marker, Any] = {}
 
         if discovered_options:
-            fields[vol.Optional(CONF_DISCOVERED_DEVICE)] = selector.SelectSelector(
+            fields[probatio.Optional(CONF_DISCOVERED_DEVICE)] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=discovered_options,
                     sort=True,
@@ -147,10 +168,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input and user_input.get(CONF_HOST):
             default_host = str(user_input[CONF_HOST])
 
-        fields[vol.Optional(CONF_HOST, default=default_host)] = str
-        fields[vol.Optional(CONF_PORT, default=DEFAULT_PORT)] = int
-        fields[vol.Optional(CONF_NAME, default=default_name)] = str
-        return vol.Schema(fields)
+        fields[probatio.Optional(CONF_HOST, default=default_host)] = str
+        fields[probatio.Optional(CONF_PORT, default=DEFAULT_PORT)] = int
+        fields[probatio.Optional(CONF_NAME, default=default_name)] = str
+        return probatio.Schema(fields)
 
     async def _async_discover_motiv_devices(self) -> list[dict[str, str | None]]:
         service_types = [
@@ -161,7 +182,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         try:
             async_zc = await zeroconf.async_get_async_instance(self.hass)
-        except Exception:
+        except OSError as err:
+            _LOGGER.debug("Unable to initialize Zeroconf discovery: %s", err)
             return []
 
         pending_tasks: set[asyncio.Task] = set()
@@ -169,90 +191,104 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         async def _resolve(service_type: str, service_name: str) -> None:
             info = AsyncServiceInfo(service_type, service_name)
             try:
+                requested = await info.async_request(async_zc.zeroconf, 2000)
+            except TypeError:
                 try:
-                    requested = await info.async_request(async_zc.zeroconf, 2000)
-                except TypeError:
-                    requested = await info.async_request(async_zc.zeroconf, timeout=2000)
-
-                if not requested:
+                    requested = await info.async_request(
+                        async_zc.zeroconf, timeout=2000
+                    )
+                except OSError, TimeoutError:
                     return
-
-                try:
-                    addresses = info.parsed_scoped_addresses()
-                except Exception:
-                    addresses = info.parsed_addresses()
-
-                if not addresses:
-                    return
-
-                raw_host = addresses[0]
-                if isinstance(raw_host, bytes):
-                    host = raw_host.decode("utf-8", errors="ignore")
-                else:
-                    host = str(raw_host)
-                host = host.split("%", 1)[0].strip()
-                if not host:
-                    return
-
-                props = _decode_properties(info.properties)
-                device_name = props.get("name") or service_name.rstrip(".") or DEFAULT_NAME
-                serial = props.get("serial")
-                uuid = props.get("uuid")
-                mac = props.get("macAddress")
-                model = props.get("modelName") or props.get("productName") or props.get("modelId")
-                manufacturer = props.get("manufacturer") or props.get("vendor") or "Teufel"
-                unique_id = uuid or serial or mac or host
-
-                devices[unique_id] = {
-                    "id": unique_id,
-                    "unique_id": unique_id,
-                    "host": host,
-                    "name": device_name,
-                    "serial": serial,
-                    "uuid": uuid,
-                    "mac": mac,
-                    "model": model,
-                    "manufacturer": manufacturer,
-                }
-            except Exception:
+            except OSError, TimeoutError:
                 return
 
-        def _service_handler(_zc, service_type: str, service_name: str, state_change: ServiceStateChange):
-            if state_change not in (ServiceStateChange.Added, ServiceStateChange.Updated):
+            if not requested:
+                return
+
+            try:
+                addresses = info.parsed_scoped_addresses()
+            except AttributeError, NotImplementedError:
+                addresses = info.parsed_addresses()
+
+            if not addresses:
+                return
+
+            raw_host = addresses[0]
+            if isinstance(raw_host, bytes):
+                host = raw_host.decode("utf-8", errors="ignore")
+            else:
+                host = str(raw_host)
+            host = host.split("%", 1)[0].strip()
+            if not host:
+                return
+
+            props = _decode_properties(info.properties)
+            device_name = props.get("name") or service_name.rstrip(".") or DEFAULT_NAME
+            serial = props.get("serial")
+            uuid = props.get("uuid")
+            mac = props.get("macAddress")
+            model = (
+                props.get("modelName")
+                or props.get("productName")
+                or props.get("modelId")
+            )
+            manufacturer = props.get("manufacturer") or props.get("vendor") or "Teufel"
+            unique_id = uuid or serial or mac or host
+
+            devices[unique_id] = {
+                "id": unique_id,
+                "unique_id": unique_id,
+                "host": host,
+                "name": device_name,
+                "serial": serial,
+                "uuid": uuid,
+                "mac": mac,
+                "model": model,
+                "manufacturer": manufacturer,
+            }
+
+        def _service_handler(
+            _zc, service_type: str, service_name: str, state_change: ServiceStateChange
+        ):
+            if state_change not in (
+                ServiceStateChange.Added,
+                ServiceStateChange.Updated,
+            ):
                 return
 
             task = self.hass.async_create_task(_resolve(service_type, service_name))
             pending_tasks.add(task)
-            task.add_done_callback(lambda done_task: pending_tasks.discard(done_task))
 
-        try:
-            browsers = [
-                AsyncServiceBrowser(async_zc.zeroconf, service_type, handlers=[_service_handler])
-                for service_type in service_types
-            ]
+        browsers = [
+            AsyncServiceBrowser(
+                async_zc.zeroconf, service_type, handlers=[_service_handler]
+            )
+            for service_type in service_types
+        ]
 
-            await asyncio.sleep(3.0)
+        await asyncio.sleep(3.0)
 
-            for browser in browsers:
-                cancel_result = (
-                    browser.async_cancel()
-                    if hasattr(browser, "async_cancel")
-                    else browser.cancel()
-                )
-                if inspect.isawaitable(cancel_result):
-                    await cancel_result
+        for browser in browsers:
+            cancel_result = (
+                browser.async_cancel()
+                if hasattr(browser, "async_cancel")
+                else browser.cancel()
+            )
+            if inspect.isawaitable(cancel_result):
+                await cancel_result
 
-            if pending_tasks:
-                await asyncio.gather(*pending_tasks, return_exceptions=True)
-        except Exception:
-            return []
+        if pending_tasks:
+            await asyncio.gather(*pending_tasks)
 
         return sorted(
             devices.values(),
-            key=lambda item: f"{item.get('name') or ''}|{item.get('host') or ''}".lower(),
+            key=lambda item: (
+                f"{item.get('name') or ''}|{item.get('host') or ''}".lower()
+            ),
         )
 
     async def async_step_zeroconf(self, discovery_info: Any):
+        """Handle a device discovered with Zeroconf."""
         # Zeroconf payload shape varies between HA versions.
         host = getattr(discovery_info, "host", None)
         name = getattr(discovery_info, "name", None)
@@ -269,17 +305,19 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         discovered_serial = props.get("serial")
         discovered_uuid = props.get("uuid")
         discovered_mac = props.get("macAddress")
-        discovered_model = props.get("modelName") or props.get("productName") or props.get("modelId")
-        discovered_manufacturer = props.get("manufacturer") or props.get("vendor") or "Teufel"
+        discovered_model = (
+            props.get("modelName") or props.get("productName") or props.get("modelId")
+        )
+        discovered_manufacturer = (
+            props.get("manufacturer") or props.get("vendor") or "Teufel"
+        )
 
         unique_id = discovered_uuid or discovered_serial or discovered_mac or host
 
         await self.async_set_unique_id(unique_id)
         self._abort_if_unique_id_configured(updates={CONF_HOST: host})
 
-        self.context["title_placeholders"] = {
-            "name": discovered_name
-        }
+        self.context["title_placeholders"] = {"name": discovered_name}
         self._discovered_host = host
         self._discovered_name = discovered_name
         self._discovered_serial = discovered_serial
@@ -290,7 +328,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return await self.async_step_zeroconf_confirm()
 
-    async def async_step_zeroconf_confirm(self, user_input: dict[str, Any] | None = None):
+    async def async_step_zeroconf_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ):
+        """Confirm setup of a device discovered with Zeroconf."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -299,7 +340,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             api = TeufelApiClient(self.hass, host=self._discovered_host, port=port)
             try:
-                await api.async_get_data("teufel:mediaPlayerData", roles="@all", typ="structure")
+                await api.async_get_data(
+                    "teufel:mediaPlayerData", roles="@all", typ="structure"
+                )
             except TeufelApiError:
                 errors["base"] = "cannot_connect"
             else:
@@ -317,10 +360,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     },
                 )
 
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
-                vol.Optional(CONF_NAME, default=self._discovered_name): str,
+                probatio.Optional(CONF_PORT, default=DEFAULT_PORT): int,
+                probatio.Optional(CONF_NAME, default=self._discovered_name): str,
             }
         )
         return self.async_show_form(

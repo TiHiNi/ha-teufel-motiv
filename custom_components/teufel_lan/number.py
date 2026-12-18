@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Number entities for the Teufel LAN integration."""
 
 from typing import Any
 
@@ -24,6 +24,8 @@ def _extract_i32(payload: dict[str, Any] | None) -> int | None:
 
 
 class TeufelEqNumber(CoordinatorEntity, NumberEntity):
+    """Represent an equalizer setting."""
+
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_step = 1
     _attr_native_min_value = -6
@@ -36,6 +38,7 @@ class TeufelEqNumber(CoordinatorEntity, NumberEntity):
         key: str,
         name: str,
     ) -> None:
+        """Initialize an equalizer number entity."""
         super().__init__(runtime.coordinator)
         self._api = runtime.api
         self._key = key
@@ -45,11 +48,13 @@ class TeufelEqNumber(CoordinatorEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
+        """Return the current equalizer value."""
         current = _extract_i32(self.coordinator.data.get(self._key))
         return float(current) if current is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
-        ivalue = int(round(value))
+        """Set the equalizer value."""
+        ivalue = round(value)
         if self._key == "bass":
             await self._api.async_set_bass(ivalue)
         elif self._key == "treble":
@@ -58,6 +63,8 @@ class TeufelEqNumber(CoordinatorEntity, NumberEntity):
 
 
 class TeufelMaxIdleTimeNumber(CoordinatorEntity, NumberEntity):
+    """Represent the maximum idle time setting."""
+
     _attr_entity_category = EntityCategory.CONFIG
     _attr_name = "Max Idle Time"
     _attr_native_step = 10
@@ -71,6 +78,7 @@ class TeufelMaxIdleTimeNumber(CoordinatorEntity, NumberEntity):
         entry: ConfigEntry,
         runtime: TeufelRuntimeData,
     ) -> None:
+        """Initialize the maximum idle time number entity."""
         super().__init__(runtime.coordinator)
         self._api = runtime.api
         self._attr_unique_id = f"{entry.entry_id}_max_idle_time"
@@ -78,15 +86,19 @@ class TeufelMaxIdleTimeNumber(CoordinatorEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
+        """Return the current maximum idle time."""
         current = _extract_i32(self.coordinator.data.get("max_idle_time"))
         return float(current) if current is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
-        await self._api.async_set_max_idle_time(int(round(value)))
+        """Set the maximum idle time."""
+        await self._api.async_set_max_idle_time(round(value))
         await self.coordinator.async_request_refresh()
 
 
 class TeufelMaxBatteryIdleTimeNumber(CoordinatorEntity, NumberEntity):
+    """Represent the maximum battery idle time setting."""
+
     _attr_entity_category = EntityCategory.CONFIG
     _attr_name = "Max Battery Idle Time"
     _attr_native_step = 300
@@ -100,6 +112,7 @@ class TeufelMaxBatteryIdleTimeNumber(CoordinatorEntity, NumberEntity):
         entry: ConfigEntry,
         runtime: TeufelRuntimeData,
     ) -> None:
+        """Initialize the maximum battery idle time number entity."""
         super().__init__(runtime.coordinator)
         self._api = runtime.api
         self._attr_unique_id = f"{entry.entry_id}_max_battery_idle_time"
@@ -107,11 +120,13 @@ class TeufelMaxBatteryIdleTimeNumber(CoordinatorEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
+        """Return the current maximum battery idle time."""
         current = _extract_i32(self.coordinator.data.get("max_battery_idle_time"))
         return float(current) if current is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
-        await self._api.async_set_max_battery_idle_time(int(round(value)))
+        """Set the maximum battery idle time."""
+        await self._api.async_set_max_battery_idle_time(round(value))
         await self.coordinator.async_request_refresh()
 
 
@@ -120,6 +135,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    """Set up Teufel LAN number entities."""
     runtime: TeufelRuntimeData = entry.runtime_data
     async_add_entities(
         [

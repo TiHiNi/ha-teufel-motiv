@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Support for Teufel LAN devices."""
 
 from typing import Any
 
@@ -39,10 +39,13 @@ def _extract_bool(payload: dict[str, Any] | None) -> bool | None:
 
 
 class TeufelMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
+    """Represent a Teufel device as a media player."""
+
     _attr_has_entity_name = True
     _attr_name = None
 
     def __init__(self, entry: ConfigEntry, runtime: TeufelRuntimeData) -> None:
+        """Initialize the media player."""
         super().__init__(runtime.coordinator)
         self._entry = entry
         self._api = runtime.api
@@ -59,14 +62,17 @@ class TeufelMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
 
     @property
     def available(self) -> bool:
+        """Return whether the latest coordinator update succeeded."""
         return self.coordinator.last_update_success
 
     @property
     def name(self) -> str:
+        """Return the configured device name."""
         return self._entry.data.get(CONF_NAME, "Teufel Speaker")
 
     @property
     def state(self) -> MediaPlayerState | None:
+        """Return the playback state."""
         media = self.coordinator.data.get("media", {})
         state = media.get("value", {}).get("playLogicData", {}).get("state")
         if state == "playing":
@@ -79,6 +85,7 @@ class TeufelMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
 
     @property
     def volume_level(self) -> float | None:
+        """Return the volume level as a value between zero and one."""
         vol = _extract_i32(self.coordinator.data.get("volume"))
         if vol is None:
             return None
@@ -86,45 +93,41 @@ class TeufelMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
 
     @property
     def media_title(self) -> str | None:
+        """Return the current track or media title."""
         media = self.coordinator.data.get("media", {})
-        return (
-            media.get("value", {})
-            .get("playLogicData", {})
-            .get("trackRoles", {})
-            .get("title")
-            or media.get("value", {})
-            .get("playLogicData", {})
-            .get("mediaRoles", {})
-            .get("title")
-        )
+        return media.get("value", {}).get("playLogicData", {}).get(
+            "trackRoles", {}
+        ).get("title") or media.get("value", {}).get("playLogicData", {}).get(
+            "mediaRoles", {}
+        ).get("title")
 
     @property
     def media_image_url(self) -> str | None:
+        """Return the current media image URL."""
         media = self.coordinator.data.get("media", {})
-        return (
-            media.get("value", {})
-            .get("playLogicData", {})
-            .get("trackRoles", {})
-            .get("icon")
-            or media.get("value", {})
-            .get("playLogicData", {})
-            .get("mediaRoles", {})
-            .get("icon")
-        )
+        return media.get("value", {}).get("playLogicData", {}).get(
+            "trackRoles", {}
+        ).get("icon") or media.get("value", {}).get("playLogicData", {}).get(
+            "mediaRoles", {}
+        ).get("icon")
 
     @property
     def is_volume_muted(self) -> bool | None:
+        """Return whether playback is muted."""
         return _extract_bool(self.coordinator.data.get("mute"))
 
     @property
     def source_list(self) -> list[str] | None:
+        """Return the available media sources."""
         return list(self._source_map.keys()) if self._source_map else None
 
     @property
     def source(self) -> str | None:
+        """Return the currently playing source."""
         return self.media_title
 
     async def async_added_to_hass(self) -> None:
+        """Load available sources after the entity is added."""
         await super().async_added_to_hass()
         await self._async_refresh_sources()
 
@@ -139,19 +142,23 @@ class TeufelMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
         self._source_map = sources
 
     async def async_set_volume_level(self, volume: float) -> None:
-        target = int(round(max(0.0, min(1.0, volume)) * 100))
+        """Set the playback volume."""
+        target = round(max(0.0, min(1.0, volume)) * 100)
         await self._api.async_set_volume(target)
         await self.coordinator.async_request_refresh()
 
     async def async_mute_volume(self, mute: bool) -> None:
+        """Mute or unmute playback."""
         await self._api.async_set_mute(mute)
         await self.coordinator.async_request_refresh()
 
     async def async_media_stop(self) -> None:
+        """Stop playback."""
         await self._api.async_stop()
         await self.coordinator.async_request_refresh()
 
     async def async_select_source(self, source: str) -> None:
+        """Tune in to the selected source."""
         guide_id = self._source_map.get(source)
         if guide_id:
             await self._api.async_tunein_by_guide_id(guide_id)
@@ -163,6 +170,7 @@ class TeufelMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
         media_id: str,
         **kwargs: Any,
     ) -> None:
+        """Play the media identified by a TuneIn guide ID."""
         if media_type in ("music", "channel", "radio"):
             await self._api.async_tunein_by_guide_id(media_id)
             await self.coordinator.async_request_refresh()
@@ -173,5 +181,6 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    """Set up the Teufel LAN media player."""
     runtime: TeufelRuntimeData = entry.runtime_data
     async_add_entities([TeufelMediaPlayer(entry, runtime)])

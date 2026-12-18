@@ -1,3 +1,5 @@
+"""Constants for the Teufel LAN integration."""
+
 from datetime import timedelta
 
 DOMAIN = "teufel_lan"

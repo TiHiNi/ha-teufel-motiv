@@ -1,0 +1,232 @@
+
+default:
+  data_paths:
+    
+    # Device Info
+    "settings:/deviceName":
+      name: device_name
+      type: itemWithValue
+      subscriptions: true
+    "settings:/system/modelName":
+      name: modelName
+      type: itemWithValue
+      subscriptions: false
+    "firmwareupdate:updateStatus":
+      name: update_status
+      type: itemWithValue
+      subscriptions: true
+    "powermanager:target":
+      name: power_target
+      type: itemWithValue
+      subscriptions: true
+    "network:info":
+      name: network_info
+      type: itemWithValue
+      subscriptions: false
+
+
+    # Settings
+    "settings:/dspc/ecoModeEnabled":
+      name: eco_mode_enabled
+      type: itemWithValue
+      subscriptions: true
+    "settings:/system/maxIdleTime":
+      name: max_idle_time
+      type: itemWithValue
+      subscriptions: true
+    "settings:/teufel/notificationsEnabled":
+      name: notifications_enabled
+      type: itemWithValue
+      subscriptions: true
+
+
+    # Equalizer
+    "presets:":
+      name: presets
+      type: rows
+      subscriptions: false
+    "settings:/dspc/dspcBass":
+      name: bass
+      type: itemWithValue
+      subscriptions: true
+    "settings:/dspc/dspcTreble":
+      name: treble
+      type: itemWithValue
+      subscriptions: true
+
+
+    # Volume
+    "player:volume":
+      name: volume
+      type: itemWithValue
+      subscriptions: true
+    
+
+
+    # Media Player
+    "settings:/mediaPlayer/mute":
+      name: mute
+      type: itemWithValue
+      subscriptions: true
+    "teufel:mediaPlayerData":
+      name: media
+      type: itemWithValue
+      subscriptions: true
+    "player:player/data/playTime":
+      name: play_time
+      type: itemWithValue
+      subscriptions: true
+
+    "playhistory:":
+      name: playhistory
+      type: rows
+      subscriptions: false
+
+CINEBAR PRO 2:
+  data_paths:
+
+    "settings:/ui/buttonsBrightness":
+      name: buttons_brightness
+      type: itemWithValue
+      subscriptions: true
+    "settings:/imx8AudioFramework/lipSyncConf":
+      name: lip_sync_conf
+      type: itemWithValue
+      subscriptions: true
+    "settings:/ui/displayBrightness":
+      name: display_brightness
+      type: itemWithValue
+      subscriptions: true
+    "settings:/teufel/auxAutoOnSensitivity":
+      name: aux_auto_on_sensitivity
+      type: itemWithValue
+      subscriptions: true
+
+    "settings:/teufel/lastPlayedServiceId":
+      name: last_played_service_id
+      type: itemWithValue
+      subscriptions: true
+
+
+    "settings:/dspc/dynamoreEnabled":
+      name: dynamore
+      type: itemWithValue
+      subscriptions: true
+
+
+    "settings:/imx8AudioFramework/cecEnabled":
+      name: cec_enabled
+      type: itemWithValue
+      subscriptions: true
+
+    "settings:/teufel/upmixMode":
+      name: upmix_mode
+      type: itemWithValue
+      subscriptions: true
+
+    "settings:/teufel/drc":
+      name: drc
+      type: itemWithValue
+      subscriptions: true
+
+    "teufel:decoder":
+      name: decoder
+      type: itemWithValue
+      subscriptions: true
+
+
+    "teufel:virtualizer/selected":
+      name: virtualizer_selected
+      type: itemWithValue
+      subscriptions: true
+      active: false
+    "teufel:virtualizer":
+      name: virtualizer
+      type: itemWithValue
+      subscriptions: true
+      active: false
+
+    "settings:mediaPlayer/playMode":
+      name: play_mode
+      type: itemWithValue
+      subscriptions: true
+
+    "settings:/teufel/soundmode":
+      name: soundmode
+      type: itemWithValue
+      subscriptions: true
+
+    "spotify:/username":
+      name: spotify_username
+      type: itemWithValue
+      subscriptions: false
+      active: false
+
+    "settings:/teufel/ftsGoogleCastComplete":
+      name: fts_google_cast_complete
+      type: itemWithValue
+      subscriptions: true
+      active: false
+    "settings:/googlecast/tosAccepted":
+      name: tos_accepted
+      type: itemWithValue
+      subscriptions: true
+      active: false
+
+    "settings:/teufel/lastTuneinGuideId":
+      name: last_tunein_guide_id
+      type: itemWithValue
+      subscriptions: true
+      active: false
+
+
+An Battery Speaker:
+  data_paths:
+    "settings:/dspc/dynamoreEnabled":
+      name: dynamore
+      type: itemWithValue
+      subscriptions: true
+    "settings:/dspc/eqPresetCustomBass":
+      name: eq_preset_custom_bass
+      type: itemWithValue
+      subscriptions: true
+    "settings:/dspc/eqPresetCustomTreble":
+      name: eq_preset_custom_treble
+      type: itemWithValue
+      subscriptions: true
+    "settings:/dspc/eqPresetCustom":
+      name: eq_preset_custom
+      type: itemWithValue
+      subscriptions: true
+    "settings:/dspc/eqPreset":
+      name: eq_preset
+      type: itemWithValue
+      subscriptions: false
+    "settings:/system/maxBatteryIdleTime":
+      name: max_battery_idle_time
+      type: itemWithValue
+      subscriptions: false
+    "teufel:batteryRelativeStateOfCharge":
+      name: battery_soc
+      type: itemWithValue
+      subscriptions: false
+    "teufel:batteryCycleCount":
+      name: battery_cycle_count
+      type: itemWithValue
+      subscriptions: false
+    "teufel:batteryStat":
+      name: battery_stat
+      type: itemWithValue
+      subscriptions: false
+    "teufel:batteryAcPlug":
+      name: battery_ac_plug
+      type: itemWithValue
+      subscriptions: false
+    "teufel:batteryDefective":
+      name: battery_defective
+      type: itemWithValue
+      subscriptions: false
+    "teufel:batteryPercentageStatus":
+      name: battery_percentage_status
+      type: itemWithValue
+      subscriptions: false
