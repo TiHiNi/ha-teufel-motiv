@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from .api import TeufelApiClient
 from .const import CONF_PORT, DEFAULT_PORT
-from .coordinator import TeufelDataUpdateCoordinator
+from .coordinator import TeufelDataUpdateCoordinator, load_device_definitions
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -34,7 +34,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     port = entry.data.get(CONF_PORT, DEFAULT_PORT)
 
     api = TeufelApiClient(hass, host=host, port=port)
-    coordinator = TeufelDataUpdateCoordinator(hass, api=api, entry=entry)
+    coordinator = TeufelDataUpdateCoordinator(
+        hass,
+        api=api,
+        entry=entry,
+        device_definitions=load_device_definitions(),
+    )
     await coordinator.async_config_entry_first_refresh()
     await coordinator.async_start_event_listener()
 
